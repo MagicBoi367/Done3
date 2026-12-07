@@ -35,6 +35,16 @@ function enqueueMysqlWrite(task: () => Promise<void>): Promise<void> {
   return next;
 }
 
+async function refreshStoreStateFromMysql(): Promise<void> {
+  if (!isMysqlConnected()) return;
+  await mysqlWriteChain;
+  const mysqlSnap = await loadFullSnapshotFromMysql();
+  storeState.initialized = mysqlSnap.initialized;
+  storeState.version = mysqlSnap.version;
+  storeState.deletedAccountIds = mysqlSnap.deletedAccountIds;
+  storeState.data = mysqlSnap.data;
+}
+
 const SLICE_SYNC_ORDER = [
   'accounts',
   'customSubjects',
@@ -1308,6 +1318,19 @@ async function startServer(): Promise<void> {
     express.static(UPLOADS_ROOT, {
       index: false,
       dotfiles: 'deny',
+      setHeaders: (res, filePath) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        const ext = path.extname(filePath).toLowerCase();
+        const safeInlineImage =
+          ext === '.png' ||
+          ext === '.jpg' ||
+          ext === '.jpeg' ||
+          ext === '.webp' ||
+          ext === '.gif';
+        if (!safeInlineImage) {
+          res.setHeader('Content-Disposition', 'attachment');
+        }
+      },
     }),
   );
 
@@ -1422,7 +1445,19 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.get('/api/realtime/state', (_req, res) => {
+  app.get('/api/realtime/state', async (_req, res) => {
+    if (isMysqlConnected()) {
+      try {
+        await refreshStoreStateFromMysql();
+      } catch (err) {
+        console.error('[mysql] Lỗi /api/realtime/state:', err);
+        res.status(503).json({
+          ok: false,
+          error: XAMPP_MYSQL_ERROR_MESSAGE,
+        });
+        return;
+      }
+    }
     res.json({
       initialized: storeState.initialized,
       version: storeState.version,
@@ -1435,6 +1470,9 @@ async function startServer(): Promise<void> {
 
   app.post('/api/users/sync', async (req, res) => {
     try {
+      if (isMysqlConnected()) {
+        await refreshStoreStateFromMysql();
+      }
       const body = req.body as
         | {
             accounts?: unknown[];
@@ -1506,7 +1544,16 @@ async function startServer(): Promise<void> {
     }
   });
 
-  app.get('/api/sync/bundle', (req, res) => {
+  app.get('/api/sync/bundle', async (req, res) => {
+    if (isMysqlConnected()) {
+      try {
+        await refreshStoreStateFromMysql();
+      } catch (err) {
+        console.error('[mysql] Lỗi /api/sync/bundle:', err);
+        res.status(503).json({ ok: false, error: XAMPP_MYSQL_ERROR_MESSAGE });
+        return;
+      }
+    }
     const actorIdRaw = req.header('x-actor-id') || req.query.actorId;
     const actorId = typeof actorIdRaw === 'string' ? actorIdRaw.trim() : '';
     const actor = getServerActorById(actorId);
@@ -1528,6 +1575,15 @@ async function startServer(): Promise<void> {
   });
 
   app.post('/api/sync/bundle', async (req, res) => {
+    if (isMysqlConnected()) {
+      try {
+        await refreshStoreStateFromMysql();
+      } catch (err) {
+        console.error('[mysql] Lỗi /api/sync/bundle:', err);
+        res.status(503).json({ ok: false, error: XAMPP_MYSQL_ERROR_MESSAGE });
+        return;
+      }
+    }
     const actorIdRaw = req.header('x-actor-id') || (req.body as { actorId?: string } | undefined)?.actorId;
     const actorId = typeof actorIdRaw === 'string' ? actorIdRaw.trim() : '';
     const actor = getServerActorById(actorId);
@@ -1642,7 +1698,16 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.get('/api/question-bank/files', (req, res) => {
+  app.get('/api/question-bank/files', async (req, res) => {
+    if (isMysqlConnected()) {
+      try {
+        await refreshStoreStateFromMysql();
+      } catch (err) {
+        console.error('[mysql] Lỗi /api/question-bank/files:', err);
+        res.status(503).json({ ok: false, error: XAMPP_MYSQL_ERROR_MESSAGE, files: [] });
+        return;
+      }
+    }
     const actorIdRaw = req.header('x-actor-id') || req.query.actorId;
     const actorId = typeof actorIdRaw === 'string' ? actorIdRaw.trim() : '';
     const scoped = filterQuestionBankFilesForActor(actorId);
@@ -1661,7 +1726,21 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.get('/api/classes', (req, res) => {
+  app.get('/api/classes', async (req, res) => {
+    if (isMysqlConnected()) {
+      try {
+        await refreshStoreStateFromMysql();
+      } catch (err) {
+        console.error('[mysql] Lỗi /api/classes:', err);
+        res.status(503).json({
+          ok: false,
+          error: XAMPP_MYSQL_ERROR_MESSAGE,
+          classes: [],
+          joinRequests: [],
+        });
+        return;
+      }
+    }
     const actorIdRaw = req.header('x-actor-id') || req.query.actorId;
     const actorId = typeof actorIdRaw === 'string' ? actorIdRaw.trim() : '';
     const scoped = filterClassesForActor(actorId);

@@ -62,10 +62,12 @@ export function saveDataUrlToUploads(
 ): string | null {
   if (typeof dataUrl !== 'string' || !dataUrl.trim()) return null;
   const trimmed = dataUrl.trim();
-  const match = /^data:([^;,]+)(?:;charset=[^;,]+)?;base64,([A-Za-z0-9+/=\r\n]+)$/i.exec(
-    trimmed,
-  );
-  if (!match) {
+  const base64Match =
+    /^data:([^;,]+)(?:;[^;,]+)*;base64,([A-Za-z0-9+/=\r\n]+)$/i.exec(trimmed);
+  const plainMatch = !base64Match
+    ? /^data:([^;,]*)(?:;[^;,]+)*,([\s\S]*)$/i.exec(trimmed)
+    : null;
+  if (!base64Match && !plainMatch) {
     return null;
   }
   try {
@@ -75,7 +77,9 @@ export function saveDataUrlToUploads(
     if (!dest.startsWith(UPLOADS_ROOT + path.sep)) {
       return null;
     }
-    const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+    const buffer = base64Match
+      ? Buffer.from(base64Match[2].replace(/\s+/g, ''), 'base64')
+      : Buffer.from(decodeURIComponent(plainMatch![2]), 'utf8');
     fs.writeFileSync(dest, buffer);
     return path.relative(APP_ROOT, dest).replace(/\\/g, '/');
   } catch (err) {
@@ -1953,13 +1957,29 @@ export async function saveSliceToMysql(
 
       case 'classAssignments': {
         const list = Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
-        await connExecute(
-          conn,
-          `DELETE FROM resource_shares WHERE resource_type = 'class_assignment'`,
-        );
-        await connExecute(conn, `DELETE FROM class_assignments`);
+        const keepIds = new Set<string>();
         for (const a of list) {
-          if (a && typeof a === 'object') await upsertClassAssignmentConn(conn, a);
+          if (a && typeof a === 'object' && typeof a.id === 'string' && a.id) {
+            keepIds.add(a.id);
+            await upsertClassAssignmentConn(conn, a);
+          }
+        }
+        const existingAsgs = await connExecute<RowDataPacket[]>(
+          conn,
+          `SELECT id, question_file_path, answer_file_path FROM class_assignments`,
+        );
+        for (const row of existingAsgs) {
+          const aid = asStr(row.id);
+          if (!keepIds.has(aid)) {
+            if (row.question_file_path) removeUploadFile(row.question_file_path);
+            if (row.answer_file_path) removeUploadFile(row.answer_file_path);
+            await connExecute(
+              conn,
+              `DELETE FROM resource_shares WHERE resource_type = 'class_assignment' AND resource_id = ?`,
+              [aid],
+            );
+            await connExecute(conn, `DELETE FROM class_assignments WHERE id = ?`, [aid]);
+          }
         }
         break;
       }
@@ -2209,7 +2229,15 @@ export async function removeSliceItemInMysql(
         );
         await connExecute(conn, `DELETE FROM class_schedules WHERE id = ?`, [id]);
         break;
-      case 'classFeedPosts':
+      case 'classFeedPosts': {
+        const imgRows = await connExecute<RowDataPacket[]>(
+          conn,
+          `SELECT file_path FROM class_feed_post_images WHERE post_id = ?`,
+          [id],
+        );
+        for (const row of imgRows) {
+          if (row.file_path) removeUploadFile(row.file_path);
+        }
         await connExecute(
           conn,
           `DELETE FROM resource_shares WHERE resource_type = 'class_feed_post' AND resource_id = ?`,
@@ -2217,6 +2245,7 @@ export async function removeSliceItemInMysql(
         );
         await connExecute(conn, `DELETE FROM class_feed_posts WHERE id = ?`, [id]);
         break;
+      }
       case 'exams':
         await connExecute(
           conn,
@@ -2234,9 +2263,21 @@ export async function removeSliceItemInMysql(
       case 'systemLogs':
         await connExecute(conn, `DELETE FROM system_logs WHERE id = ?`, [id]);
         break;
-      case 'supportChats':
+      case 'supportChats': {
+        const attRows = await connExecute<RowDataPacket[]>(
+          conn,
+          `SELECT a.file_path
+           FROM support_message_attachments a
+           INNER JOIN support_messages m ON m.id = a.message_id
+           WHERE m.thread_id = ?`,
+          [id],
+        );
+        for (const row of attRows) {
+          if (row.file_path) removeUploadFile(row.file_path);
+        }
         await connExecute(conn, `DELETE FROM support_threads WHERE id = ?`, [id]);
         break;
+      }
       default:
         break;
     }

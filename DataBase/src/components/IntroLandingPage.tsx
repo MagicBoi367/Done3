@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   User,
   UserPlus,
+  Users,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
@@ -1636,6 +1637,46 @@ export function IntroLandingPage({
                   <span className="text-right font-medium text-white">
                     Innovation in Every Exam
                   </span>
+                </div>
+                <div className="space-y-3 border-t border-white/15 pt-3.5">
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+                    className="flex items-center justify-between gap-4 py-0.5"
+                  >
+                    <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-cyan-200">
+                      <GraduationCap className="h-3.5 w-3.5 text-cyan-300" />
+                      <span>{tx('Giảng viên', 'Lecturer')}</span>
+                    </span>
+                    <span className="text-right font-display text-sm font-bold tracking-tight text-white">
+                      Trần Bảo Xuyên
+                    </span>
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+                    className="flex items-start justify-between gap-4 border-t border-white/12 pt-3"
+                  >
+                    <div className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-cyan-200/95">
+                      <Users className="h-3.5 w-3.5 text-cyan-300" />
+                      <span>{tx('Người tạo web NTP', 'NTP Web Creators')}</span>
+                    </div>
+                    <ul className="space-y-1 text-right">
+                      {['Nguyễn Hồ Minh Nhật', 'Đỗ Quốc Thiên', 'Bùi Trần Thiên Phú'].map(
+                        (member) => (
+                          <li
+                            key={member}
+                            className="text-[13px] font-medium tracking-tight text-white/95 transition-colors duration-200 hover:text-cyan-200"
+                          >
+                            {member}
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                  </motion.div>
                 </div>
                 {currentUser && (
                   <div className="flex items-start justify-between gap-4 border-t border-white/15 pt-3">

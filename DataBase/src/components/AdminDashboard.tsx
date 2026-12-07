@@ -1594,13 +1594,13 @@ export function AdminDashboard({
                   action: () => setActiveTab('content'),
                 },
                 {
-                  title: tx('Ngân hàng câu hỏi', 'Question Bank'),
+                  title: t.navExamManager,
                   desc: tx(
-                    `Quản lý ${questions.length} câu hỏi và tệp câu hỏi, đáp án đã tải lên`,
-                    `Manage ${questions.length} questions and uploaded question & answer files`,
+                    `Tạo đề mới, nhập tệp Word/PDF/Excel và quản lý ${exams.length} đề thi, ${privateClasses.length} lớp thi riêng`,
+                    `Create exams, import Word/PDF/Excel files, and manage ${exams.length} exams & ${privateClasses.length} private classes`,
                   ),
-                  icon: Database,
-                  action: () => setActiveTab('question_bank'),
+                  icon: FileSpreadsheet,
+                  action: () => onNavigate('exam_manager'),
                 },
                 {
                   title: tx('Cấu hình Web & Nhật ký hệ thống', 'Web Config & Audit Logs'),

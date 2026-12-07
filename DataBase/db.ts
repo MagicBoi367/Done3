@@ -34,7 +34,7 @@ export function isMysqlConfigured(): boolean {
 }
 
 export const XAMPP_MYSQL_ERROR_MESSAGE =
-  'Không thể kết nối MySQL. Hãy bật MySQL trong XAMPP Control Panel (kiểm tra cổng 3306 và thông số DB_HOST/DB_USER/DB_PASSWORD/DB_NAME trong tệp .env).';
+  'Không thể kết nối MySQL. Hãy bật MySQL trong XAMPP Control Panel (kiểm tra cổng 3306 và thông số DB_HOST/DB_USER/DB_PASSWORD/DB_NAME trong tệp DataBase/.env).';
 
 function sanitizeSqlIdentifier(name: string): string {
   if (!/^[a-zA-Z0-9_]+$/.test(name)) {
